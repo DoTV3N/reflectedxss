@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Tiny Search — (Intentionally Vulnerable)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root { color-scheme: light dark; }
+    body { font-family: system-ui, Arial, sans-serif; margin: 0; }
+    header { padding: 16px 20px; background: #0ea5e9; color: #fff; }
+    main { max-width: 800px; margin: 24px auto; padding: 0 16px 40px; }
+    form { display: flex; gap: 8px; margin-bottom: 16px; }
+    input[type="search"] { flex: 1; padding: 10px 12px; font-size: 16px; }
+    button, a.button { padding: 10px 14px; font-size: 16px; border: 0; background:#0ea5e9; color:#fff; cursor:pointer; text-decoration:none; border-radius:6px;}
+    .hint { font-size: 14px; opacity: .8; margin-top: 2px; }
+    .panel { border: 1px solid #ddd; border-radius: 8px; padding: 16px; }
+    .note { font-size: 14px; opacity: .75; margin-top: 16px; }
+    footer { text-align:center; padding:14px; opacity:.7; }
+    code { background: #0001; padding: 0 4px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Tiny Search</h1>
+    <div class="hint">Lab: Reflected XSS into HTML context with nothing encoded</div>
+  </header>
+
+  <main>
+    <form method="GET" action="">
+      <input type="search" name="q" placeholder="Search our 'catalog'…" autocomplete="off" />
+      <button type="submit">Search</button>
+      <a class="button" href="./">Reset</a>
+    </form>
+
+    <div id="results" class="panel">
+      <!--
+        INTENTIONALLY VULNERABLE:
+        The following script reflects the raw 'q' parameter directly into the page using document.write(),
+        placing user-controlled content into HTML context with NO encoding/sanitization.
+        This allows payloads like <script>alert(1)</script> or <img src=x onerror=alert(1)> to execute.
+      -->
+      <script>
+        (function () {
+          const params = new URLSearchParams(location.search);
+          const q = params.get("q");
+          // Pre-fill the search box (safe way; not part of the vuln)
+          if (q !== null) document.querySelector('input[name="q"]').value = q;
+
+          if (q !== null) {
+            // 🚨 The vulnerability: raw reflection into HTML via document.write (no encoding).
+            // This is exactly the "HTML context with nothing encoded" scenario.
+            document.write('<h2>Results for: ' + q + '</h2>');
+            document.write('<p>No products matched "' + q + '". Try another search.</p>');
+          } else {
+            document.write('<h2>Try a search</h2><p>Hint: this lab is intentionally vulnerable.</p>');
+          }
+        })();
+      </script>
+      <noscript>This lab needs JavaScript enabled.</noscript>
+    </div>
+
+    <div class="note">
+      <strong>Goal:</strong> Perform XSS that calls <code>alert()</code>.<br/>
+      <strong>Example payloads:</strong>
+      <ul>
+        <li>Plain script tag: <code>&lt;script&gt;alert(1)&lt;/script&gt;</code></li>
+        <li>Image error: <code>&lt;img src=x onerror=alert(1)&gt;</code></li>
+        <li>SVG onload: <code>&lt;svg onload=alert(1)&gt;</code></li>
+      </ul>
+    </div>
+  </main>
+
+  <footer>
+    ⚠️ For training in a local environment only.
+  </footer>
+</body>
+</html>
